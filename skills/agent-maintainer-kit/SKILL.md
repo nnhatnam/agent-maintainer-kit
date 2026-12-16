@@ -14,14 +14,14 @@ Every target repository gets self-contained local copies so cloud agents (Antigr
 1. **Preview first (`--dry-run`):**
    ```bash
    # Directly from GitHub:
-   npx github:nnhatnam/agent-maintainer-kit#v1.1.0 --target . --dry-run
+   npx github:nnhatnam/agent-maintainer-kit#v1.2.0 --target . --dry-run
 
    # Or from a local clone of agent-maintainer-kit:
    node /path/to/agent-maintainer-kit/bin/sync-kit.mjs --target . --dry-run
    ```
    - Add `--skip-templates` if the target repo already maintains custom domain-specific `.github/ISSUE_TEMPLATE/` and `.github/PULL_REQUEST_TEMPLATE.md` files.
    - Add `--with-sync-workflow` to also install `.github/workflows/sync-maintainer-kit.yml` (`workflow_dispatch`).
-   - Add `--labels` to provision the 9 canonical workflow labels (`agent-triaging`, `agent-triaged`, `backlog`, `agent-implement`, `in-progress`, `in-review`, `agent-reviewing`, `agent-reviewed`, `needs-human-review`) via `gh` (or print the exact `gh label create` commands if `gh` is unavailable).
+   - Add `--labels` to provision the 10 canonical workflow labels (`agent-triaging`, `agent-triaged`, `backlog`, `agent-implement`, `in-progress`, `in-review`, `agent-reviewing`, `agent-reviewed`, `agent-fix-requested`, `needs-human-review`) via `gh` (or print the exact `gh label create` commands if `gh` is unavailable).
 
 2. **Run the sync** (omitting `--dry-run`):
    - Creates `agent-maintainer.config.yml` automatically if missing (auto-detecting `repo`, `default_branch`, `rules_files`, `verify_commands`, and `ignore_paths` for Node/TS, Go, .NET, or Python).
@@ -44,7 +44,7 @@ Every target repository gets self-contained local copies so cloud agents (Antigr
 
 5. **Verify sync & config integrity:**
    ```bash
-   npx github:nnhatnam/agent-maintainer-kit#v1.1.0 --target . --check
+   npx github:nnhatnam/agent-maintainer-kit#v1.2.0 --target . --check
    # (Add --skip-templates if custom Issue/PR templates were kept)
    ```
 

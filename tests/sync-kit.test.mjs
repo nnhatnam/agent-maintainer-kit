@@ -194,13 +194,18 @@ describe("sync-kit CLI end-to-end", () => {
       assert.ok(syncedPlaybook.includes("auto_implement: bugs"));
       assert.ok(syncedPlaybook.includes("auto_merge: true"));
       assert.ok(syncedPlaybook.includes("review_non_draft_prs: false"));
+      assert.ok(syncedPlaybook.includes("human_in_the_loop: false"));
+      assert.ok(syncedPlaybook.includes("Pending Auto-Merge Sweep"));
+      assert.ok(syncedPlaybook.includes("agent-fix-requested"));
       const syncedCfg = fs.readFileSync(path.join(dir, "agent-maintainer.config.yml"), "utf8");
       assert.ok(syncedCfg.includes("defer_criteria:"));
       assert.ok(syncedCfg.includes("auto_implement: all"));
       assert.ok(syncedCfg.includes("auto_merge: true"));
       assert.ok(syncedCfg.includes("review_non_draft_prs: true"));
+      assert.ok(syncedCfg.includes("human_in_the_loop: false"));
       assert.ok(syncedCfg.includes("max_items_per_run: 10"));
       assert.ok(WORKFLOW_LABELS.some((l) => l.name === "backlog"));
+      assert.ok(WORKFLOW_LABELS.some((l) => l.name === "agent-fix-requested"));
 
       // 3. --check passes cleanly
       const checkOut = runNode(syncBin, ["--target", dir, "--with-sync-workflow", "--check"]);

@@ -42,6 +42,8 @@ auto_implement: all
 auto_merge: true
 # review_non_draft_prs: true (default: Role C reviews ready-for-review PRs even without in-review label) | false (opt-in only)
 review_non_draft_prs: true
+# human_in_the_loop: false (default: zero human interference — auto-fix blockers, sweep merges, auto-close superseded PRs) | true (escalate to needs-human-review)
+human_in_the_loop: false
 
 # Bounded execution & stale-lock guardrails
 max_items_per_run: 10

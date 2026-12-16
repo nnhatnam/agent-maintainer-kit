@@ -72,19 +72,19 @@ Requires **Node.js 18+** (zero external npm packages installed).
 
 ### 1. Preview changes in any target repository (`--dry-run`)
 ```bash
-npx github:nnhatnam/agent-maintainer-kit#v1.1.0 --target . --dry-run
+npx github:nnhatnam/agent-maintainer-kit#v1.2.0 --target . --dry-run
 ```
 
 ### 2. Bootstrap a repository
 ```bash
 # Full setup (docs + Issue/PR templates + auto-detected agent-maintainer.config.yml)
-npx github:nnhatnam/agent-maintainer-kit#v1.1.0 --target .
+npx github:nnhatnam/agent-maintainer-kit#v1.2.0 --target .
 
 # Keep your existing custom .github/ISSUE_TEMPLATE and PULL_REQUEST_TEMPLATE.md
-npx github:nnhatnam/agent-maintainer-kit#v1.1.0 --target . --skip-templates
+npx github:nnhatnam/agent-maintainer-kit#v1.2.0 --target . --skip-templates
 
 # Also add manual GitHub Actions sync workflow and create the 9 workflow labels via gh
-npx github:nnhatnam/agent-maintainer-kit#v1.1.0 --target . --with-sync-workflow --labels
+npx github:nnhatnam/agent-maintainer-kit#v1.2.0 --target . --with-sync-workflow --labels
 ```
 
 *(You can also run from a local clone: `node /path/to/agent-maintainer-kit/bin/sync-kit.mjs --target /path/to/your-repo`.)*
@@ -123,6 +123,7 @@ ignore_paths:
 auto_implement: all        # all (default) | bugs | none
 auto_merge: true           # true (default) | false
 review_non_draft_prs: true # true (default: reviews ready PRs too) | false (opt-in only)
+human_in_the_loop: false   # false (default: zero human interference) | true (escalate edge cases to needs-human-review)
 
 max_items_per_run: 10
 max_fix_retries: 2
@@ -132,7 +133,7 @@ stale_progress_hours: 6
 
 ### 4. Verify sync status (great for CI)
 ```bash
-npx github:nnhatnam/agent-maintainer-kit#v1.1.0 --target . --check
+npx github:nnhatnam/agent-maintainer-kit#v1.2.0 --target . --check
 # Add --skip-templates if your repo keeps custom Issue/PR templates
 ```
 

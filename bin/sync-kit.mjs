@@ -37,7 +37,8 @@ export const WORKFLOW_LABELS = [
   { name: "in-review", color: "5319E7", description: "Draft PR open for review" },
   { name: "agent-reviewing", color: "D4C5F9", description: "Transient PR review lock" },
   { name: "agent-reviewed", color: "006B75", description: "Automated read-only review posted" },
-  { name: "needs-human-review", color: "D93F0B", description: "Paused: requires human maintainer decision" }
+  { name: "agent-fix-requested", color: "E99695", description: "Reviewer found blockers/conflicts — queued for Role B auto-fix" },
+  { name: "needs-human-review", color: "D93F0B", description: "Paused: requires human maintainer decision (only when human_in_the_loop: true)" }
 ];
 
 const USAGE = `agent-maintainer-kit v${kitVersion}
@@ -52,7 +53,7 @@ Options:
   --skip-templates       Sync docs & config only; preserve custom .github/ Issue & PR templates
   --with-sync-workflow   Also install .github/workflows/sync-maintainer-kit.yml
   --force-config         Regenerate agent-maintainer.config.yml even if it already exists
-  --labels               Create/update the 9 canonical GitHub workflow labels via gh CLI
+  --labels               Create/update the 10 canonical GitHub workflow labels via gh CLI
   --dry-run              Preview planned changes without writing files
   --check                Verify universal docs & agent-maintainer.config.yml are valid and synced
   -h, --help             Show help
@@ -171,6 +172,9 @@ export function validateConfig(cfg) {
   }
   if (cfg.review_non_draft_prs !== undefined && typeof cfg.review_non_draft_prs !== "boolean") {
     errors.push("`review_non_draft_prs` must be a boolean (true or false).");
+  }
+  if (cfg.human_in_the_loop !== undefined && typeof cfg.human_in_the_loop !== "boolean") {
+    errors.push("`human_in_the_loop` must be a boolean (true or false).");
   }
   return errors;
 }
@@ -301,6 +305,7 @@ export function detectProjectDefaults(targetDir, overrides = {}) {
     auto_implement: "all",
     auto_merge: true,
     review_non_draft_prs: true,
+    human_in_the_loop: false,
     max_items_per_run: 10,
     max_fix_retries: 2,
     stale_triage_minutes: 30,
@@ -343,6 +348,8 @@ export function renderConfigYaml(cfg) {
     `auto_merge: ${cfg.auto_merge ?? true}`,
     "# review_non_draft_prs: true (default: Role C reviews ready-for-review PRs even without in-review label) | false (opt-in only)",
     `review_non_draft_prs: ${cfg.review_non_draft_prs ?? true}`,
+    "# human_in_the_loop: false (default: zero human interference — auto-fix blockers, sweep merges, auto-close superseded PRs) | true (escalate to needs-human-review)",
+    `human_in_the_loop: ${cfg.human_in_the_loop ?? false}`,
     "",
     "# Bounded execution & stale-lock guardrails",
     `max_items_per_run: ${cfg.max_items_per_run}`,

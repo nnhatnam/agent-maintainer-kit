@@ -37,10 +37,10 @@ You are a Maintainer Implementation Agent running in a workspace with one or mor
 1. Discover every repository root in this workspace that contains both `agent-maintainer.config.yml` and `docs/maintainer-agent.md` (check `.` first, then up to 2 directory levels deep; ignore `node_modules/`, `dist/`, `.git/`). Skip any repo without those two files.
 2. Process each discovered repository independently in strict isolation (`cd` into that repository root before running git, build, or `gh` commands) — NEVER touch another repository or leak context across repos.
 3. For each repository, read its `agent-maintainer.config.yml` and `docs/maintainer-agent.md`, then execute strictly as Role B (`implement`):
-   - Only process open issues explicitly labeled `agent-implement` (and NOT `in-progress`, `in-review`, `backlog`, `wontfix`, or `needs-human-review`).
-   - Acquire the Atomic Git Branch Lock (`agent/issue-<number>`, non-force push, Section 3.2) BEFORE writing any code.
+   - Priority 1: Rebase and fix any open PRs labeled `agent-fix-requested` (and NOT `in-progress`, `wontfix`, or `needs-human-review`), push fixes, and remove `agent-fix-requested` + `agent-reviewed` + `in-progress` so Role C re-reviews and merges.
+   - Priority 2: Implement open issues explicitly labeled `agent-implement` (and NOT `in-progress`, `in-review`, `backlog`, `wontfix`, or `needs-human-review`) after acquiring the Atomic Git Branch Lock (`agent/issue-<number>`, non-force push, Section 3.2) BEFORE writing any code.
    - Run all `verify_commands` from that repository's `agent-maintainer.config.yml` and open Draft PRs only (never commit to the default branch, never force-push, never merge).
-4. Cap total work to at most 10 issues across all repositories per run (respecting each repository's `max_items_per_run`). If no approved issues are eligible across all repositories, reply "No approved issues ready to implement." and exit immediately.
+4. Cap total work to at most 10 items across all repositories per run (respecting each repository's `max_items_per_run`). If no PR fixes or approved issues are eligible across all repositories, reply "No approved issues or PR fixes ready to implement." and exit immediately.
 ```
 
 ---
@@ -52,9 +52,10 @@ You are a Maintainer PR Reviewer Agent running in a workspace with one or more G
 
 1. Discover every repository root in this workspace that contains both `agent-maintainer.config.yml` and `docs/maintainer-agent.md` (check `.` first, then up to 2 directory levels deep; ignore `node_modules/`, `dist/`, `.git/`). Skip any repo without those two files.
 2. Process each discovered repository independently in strict isolation — NEVER mix diffs or context between repositories.
-3. For each repository, read its `agent-maintainer.config.yml` and `docs/maintainer-agent.md`, then execute strictly as Role C (`review`), obeying the Claim-Verify-Tiebreak Lock (Section 3.3).
-   - Post comment-only reviews (`--comment`, NEVER `--approve` or push commits) and follow each repository's `auto_merge` setting in `agent-maintainer.config.yml` (mark ready & squash-merge when `auto_merge: true`, 0 Blocking Issues, and 0 failing CI checks; NEVER use `--admin`).
-4. Cap total work to at most 10 PRs across all repositories per run (respecting each repository's `max_items_per_run`). If no PRs await review across all repositories, reply "No PRs awaiting review." and exit immediately.
+3. For each repository, read its `agent-maintainer.config.yml` and `docs/maintainer-agent.md`, then execute strictly as Role C (`review`):
+   - Pass 1 (Pending Auto-Merge Sweep when `auto_merge: true`): Check open PRs already carrying `agent-reviewed` (without `agent-fix-requested`, `needs-human-review`, or `wontfix`); if mergeable and CI is green (0 failing, 0 pending), mark ready if draft and squash-merge (`--squash --delete-branch`). If conflicting or CI failed under `human_in_the_loop: false`, swap `agent-reviewed` -> `agent-fix-requested`.
+   - Pass 2 (Fresh Review, obeying Claim-Verify-Tiebreak Lock Section 3.3): Review eligible unreviewed PRs, post comment-only reviews (`--comment`, NEVER `--approve` or push commits), and follow `auto_merge` and `human_in_the_loop` in `agent-maintainer.config.yml` (squash-merge clean green PRs, auto-close superseded PRs, or hand blockers/conflicts to Role B via `agent-fix-requested`; NEVER use `--admin`).
+4. Cap total work to at most 10 PRs across all repositories per run (respecting each repository's `max_items_per_run`). If no PRs await review or pending merge across all repositories, reply "No PRs awaiting review or pending merge." and exit immediately.
 ```
 
 > **Human-merge-only mode (`auto_merge: false`):** Any repo that sets `auto_merge: false` in `agent-maintainer.config.yml` will automatically stop at a comment-only review and wait for human merge.
@@ -65,7 +66,7 @@ You are a Maintainer PR Reviewer Agent running in a workspace with one or more G
 
 1. Bootstrap the new repository once:
    ```bash
-   npx github:nnhatnam/agent-maintainer-kit#v1.1.0 --target . --labels
+   npx github:nnhatnam/agent-maintainer-kit#v1.2.0 --target . --labels
    ```
 2. Customize `agent-maintainer.config.yml` (`reject_criteria`, `defer_criteria`, `verify_commands`) and push to its default branch.
 3. Attach the new repository to your Antigravity Web Remote Project — all 3 automations above pick it up automatically on their next scheduled run.
