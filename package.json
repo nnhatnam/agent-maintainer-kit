@@ -1,0 +1,48 @@
+{
+  "name": "agent-maintainer-kit",
+  "version": "1.0.0",
+  "description": "Reusable, zero-dependency multi-agent GitHub maintainer playbook (triage, implement, review), atomic collision-free locking protocol, issue/PR templates, and sync CLI.",
+  "type": "module",
+  "bin": {
+    "agent-maintainer-kit": "./bin/sync-kit.mjs",
+    "agent-maintainer-install-ai": "./bin/install-ai.mjs"
+  },
+  "files": [
+    "VERSION",
+    "LICENSE",
+    "bin",
+    "templates",
+    "skills",
+    "README.md"
+  ],
+  "keywords": [
+    "ai-agents",
+    "github",
+    "maintainer",
+    "triage",
+    "antigravity",
+    "claude-code",
+    "workflow",
+    "playbook"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "sync": "node ./bin/sync-kit.mjs",
+    "check:skills": "node ./scripts/check-skills-sync.mjs",
+    "sync:skills": "node ./scripts/check-skills-sync.mjs --sync",
+    "test": "node --test tests",
+    "check": "npm run check:skills && npm test",
+    "install-ai": "node ./bin/install-ai.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nnhatnam/agent-maintainer-kit.git"
+  },
+  "homepage": "https://github.com/nnhatnam/agent-maintainer-kit#readme",
+  "bugs": {
+    "url": "https://github.com/nnhatnam/agent-maintainer-kit/issues"
+  },
+  "license": "MIT"
+}

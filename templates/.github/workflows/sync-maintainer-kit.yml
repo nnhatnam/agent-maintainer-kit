@@ -1,0 +1,75 @@
+name: Sync Agent Maintainer Kit
+
+on:
+  workflow_dispatch:
+    inputs:
+      kit_ref:
+        description: "Tag or branch of agent-maintainer-kit to sync (e.g. v1.0.0 or main)"
+        required: true
+        default: "main"
+      kit_repo:
+        description: "GitHub repository hosting agent-maintainer-kit"
+        required: true
+        default: "nnhatnam/agent-maintainer-kit"
+      skip_templates:
+        description: "Skip updating .github/ISSUE_TEMPLATE and PULL_REQUEST_TEMPLATE.md"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync:
+    name: Pull Latest Maintainer Kit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout target repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Checkout agent-maintainer-kit
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.kit_repo }}
+          ref: ${{ inputs.kit_ref }}
+          path: _maintainer_kit
+          token: ${{ secrets.MAINTAINER_KIT_TOKEN || github.token }}
+
+      - name: Run sync-kit against target repository
+        run: |
+          EXTRA_ARGS=""
+          if [ "${{ inputs.skip_templates }}" = "true" ]; then
+            EXTRA_ARGS="--skip-templates"
+          fi
+          node ./_maintainer_kit/bin/sync-kit.mjs --target . $EXTRA_ARGS
+          rm -rf _maintainer_kit
+
+      - name: Open Pull Request if files changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "Already up to date with ${{ inputs.kit_repo }}@${{ inputs.kit_ref }}."
+            exit 0
+          fi
+
+          BRANCH="chore/sync-maintainer-kit-${{ github.run_id }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add -A
+          git commit -m "chore: sync agent-maintainer-kit (${{ inputs.kit_ref }})"
+          git push -u origin "$BRANCH"
+
+          gh pr create --draft \
+            --base "${{ github.ref_name }}" \
+            --head "$BRANCH" \
+            --title "chore: sync agent-maintainer-kit (${{ inputs.kit_ref }})" \
+            --body "Automated sync from \`${{ inputs.kit_repo }}@${{ inputs.kit_ref }}\`. Existing \`agent-maintainer.config.yml\` was preserved."

@@ -1,0 +1,42 @@
+# Per-repository configuration for agent-maintainer-kit
+# Universal playbooks (docs/maintainer-agent.md, docs/agent-workflow.md) read this file.
+# Re-running sync-kit updates universal templates WITHOUT overwriting this config file.
+
+repo: owner/repo-name
+default_branch: main
+
+# Architecture, coding standards, and API docs every agent should read before triaging or coding
+rules_files:
+  - GEMINI.md
+  - CLAUDE.md
+  - CONTRIBUTING.md
+  - README.md
+
+# Required verification commands that must pass cleanly before opening any PR
+verify_commands:
+  - npm test
+
+# Project-specific criteria for rejecting junk, inappropriate, or out-of-scope requests (wontfix)
+reject_criteria:
+  - Junk, low-effort, gimmicky, or unsafe/inappropriate requests lacking a real use case
+  - One-off app-specific business logic that does not belong in this repository
+  - Duplicates an existing feature or standard dependency without clear value
+  - Introduces disproportionate complexity or unapproved runtime dependencies
+
+# Criteria for valid ideas that should be parked for later (backlog) instead of built now
+defer_criteria:
+  - Blocked by an upstream library release or missing prerequisite feature
+  - Premature abstraction with only one hypothetical consumer so far
+  - Valid nice-to-have whose maintenance cost outweighs immediate urgency
+
+# Paths agents should never waste tokens reading
+ignore_paths:
+  - node_modules/
+  - dist/
+  - package-lock.json
+
+# Bounded execution & stale-lock guardrails
+max_items_per_run: 2
+max_fix_retries: 2
+stale_triage_minutes: 30
+stale_progress_hours: 6

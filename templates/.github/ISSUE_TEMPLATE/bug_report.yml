@@ -1,0 +1,51 @@
+name: Bug Report
+description: Report a bug, regression, or unexpected behavior in this repository.
+title: "[bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Repository Scope (`{{REPO}}` only):**
+        Report bugs strictly inside `{{REPO}}`. Never include secrets or sensitive business data.
+
+  - type: input
+    id: component
+    attributes:
+      label: Affected Module or Area
+      placeholder: "e.g., auth middleware, CLI parser, UI component"
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version / Git Ref
+      description: Tag, commit SHA, or branch where the bug occurs.
+      placeholder: "v1.0.0 or main"
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Description & Steps to Reproduce
+      description: Clear steps or a minimal sanitized snippet showing how to reproduce the issue.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected_vs_actual
+    attributes:
+      label: Expected vs. Actual Behavior
+      placeholder: |
+        Expected: ...
+        Actual: ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error / Test Output (optional)
+      render: shell

@@ -1,0 +1,50 @@
+name: Feature Request / Enhancement
+description: Propose a new reusable capability, API, or enhancement for this repository.
+title: "[feat]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Repository Scope (`{{REPO}}` only):**
+        Feature requests stay strictly inside `{{REPO}}`. Check `reject_criteria` in `agent-maintainer.config.yml` before submitting.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem & Use Case
+      description: What problem does this solve, and why does it belong in this repository?
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: scope_check
+    attributes:
+      label: Scope & Architecture Gate
+      options:
+        - label: Confirmed this passes `reject_criteria` in `agent-maintainer.config.yml`
+          required: true
+        - label: Confirmed this belongs in `{{REPO}}` rather than an external/consuming app
+          required: true
+        - label: Confirmed this issue contains no secrets or sensitive business data
+          required: true
+
+  - type: textarea
+    id: proposed_api
+    attributes:
+      label: Proposed Design / API
+      description: Sketch the proposed interface, behavior, or example usage.
+    validations:
+      required: true
+
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Constraints, Edge Cases & Testing Notes (optional)
+      description: Backwards compatibility, performance, security, or verification expectations.
+
+  - type: input
+    id: requester
+    attributes:
+      label: Submitted by (optional)
+      placeholder: "Human / Claude Code / Antigravity"

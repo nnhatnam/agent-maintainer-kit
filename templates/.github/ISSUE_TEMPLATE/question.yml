@@ -1,0 +1,49 @@
+name: Question / Usage Help
+description: Ask a question about APIs, architecture, design rules, or where a capability should live.
+title: "[question]: "
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Repository Scope (`{{REPO}}` only):**
+        All questions for this project stay strictly inside `{{REPO}}`. Never file issues on external/public repos on behalf of this project, and never include secrets or sensitive business data.
+
+  - type: input
+    id: area
+    attributes:
+      label: Area or Module
+      description: Which part of the repository does this question relate to?
+      placeholder: "e.g., Core API, Architecture, Build/CI, Docs"
+    validations:
+      required: true
+
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+      description: State your question clearly and describe the goal you are trying to achieve.
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: checked_docs
+    attributes:
+      label: Pre-flight check
+      options:
+        - label: Checked project documentation and `rules_files` listed in `agent-maintainer.config.yml`
+          required: true
+        - label: Checked existing open/closed issues in `{{REPO}}`
+          required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Relevant snippet or context (optional)
+      description: Minimal sanitized snippet or constraints (no secrets or sensitive data).
+
+  - type: input
+    id: requester
+    attributes:
+      label: Submitted by (optional)
+      placeholder: "Human / Claude Code / Antigravity"
