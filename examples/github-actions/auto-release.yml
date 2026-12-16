@@ -1,0 +1,168 @@
+# Example: Zero-token SemVer Auto-Release workflow (Conventional Commits -> Git Tag + GitHub Release)
+# Copy to `.github/workflows/auto-release.yml` in any repo (Node.js, Go, .NET, Python, etc.).
+#
+# Behavior:
+# - Triggers on every push to `main` (and manual `workflow_dispatch`).
+# - Inspects Conventional Commits since the latest `vX.Y.Z` tag:
+#     * `fix:` / `perf:` / `revert:` -> patch bump
+#     * `feat:`                      -> minor bump
+#     * `BREAKING CHANGE` / `!:`     -> minor while 0.x, major once >= 1.x
+#     * `docs:` / `chore:` / `ci:`   -> exits in ~5 seconds (no release)
+# - Updates `package.json` (if present) and/or `VERSION` (if present), pushes the tag,
+#   and publishes a GitHub Release with auto-generated release notes (0 AI tokens).
+
+name: Auto Release (SemVer)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Version bump override (auto inspects Conventional Commits since last v* tag)"
+        required: false
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - patch
+          - minor
+          - major
+
+permissions:
+  contents: write
+
+concurrency:
+  group: auto-release-main
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Compute SemVer Bump & Publish GitHub Release
+    if: github.event_name == 'workflow_dispatch' || !startsWith(github.event.head_commit.message, 'chore(release):')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main with full history and tags
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Compute next SemVer tag from Conventional Commits
+        id: detect
+        env:
+          INPUT_BUMP: ${{ inputs.bump || 'auto' }}
+        run: |
+          node --input-type=module - <<'NODE'
+          import { execFileSync } from "node:child_process";
+          import fs from "node:fs";
+
+          const outFile = process.env.GITHUB_OUTPUT;
+          const override = (process.env.INPUT_BUMP || "auto").trim();
+
+          let lastTag = "";
+          try {
+            lastTag = execFileSync(
+              "git",
+              ["describe", "--tags", "--abbrev=0", "--match", "v[0-9]*.[0-9]*.[0-9]*"],
+              { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }
+            ).trim();
+          } catch {
+            lastTag = "";
+          }
+
+          let baseVersion = lastTag ? lastTag.replace(/^v/, "") : "0.0.0";
+          if (!lastTag && fs.existsSync("package.json")) {
+            baseVersion = JSON.parse(fs.readFileSync("package.json", "utf8")).version || "0.0.0";
+          } else if (!lastTag && fs.existsSync("VERSION")) {
+            baseVersion = fs.readFileSync("VERSION", "utf8").trim() || "0.0.0";
+          }
+
+          const [maj, min, pat] = baseVersion.split(".").map((n) => Number(n) || 0);
+          const range = lastTag ? `${lastTag}..HEAD` : "HEAD";
+          const rawLog = execFileSync(
+            "git",
+            ["log", range, "--format=%s%n%b%n===END_COMMIT==="],
+            { encoding: "utf8" }
+          );
+          const commits = rawLog.split("===END_COMMIT===").map((c) => c.trim()).filter(Boolean);
+
+          let bump = "none";
+          if (["patch", "minor", "major"].includes(override)) {
+            bump = override;
+          } else {
+            let hasBreaking = false;
+            let hasFeat = false;
+            let hasFix = false;
+
+            for (const entry of commits) {
+              const [subject = "", ...rest] = entry.split(/\r?\n/);
+              const body = rest.join("\n");
+              if (/^chore\(release\):/i.test(subject) || /^Merge\s/i.test(subject)) continue;
+
+              if (/^[a-z]+(\([^)]+\))?!:/i.test(subject) || /^BREAKING[ -]CHANGE:/m.test(body)) {
+                hasBreaking = true;
+              } else if (/^feat(\([^)]+\))?:/i.test(subject)) {
+                hasFeat = true;
+              } else if (/^(fix|perf|revert)(\([^)]+\))?:/i.test(subject)) {
+                hasFix = true;
+              }
+            }
+
+            if (hasBreaking) bump = maj === 0 ? "minor" : "major";
+            else if (hasFeat) bump = "minor";
+            else if (hasFix) bump = "patch";
+          }
+
+          const shouldRelease = bump !== "none";
+          let nextVersion = baseVersion;
+          if (bump === "major") nextVersion = `${maj + 1}.0.0`;
+          else if (bump === "minor") nextVersion = `${maj}.${min + 1}.0`;
+          else if (bump === "patch") nextVersion = `${maj}.${min}.${pat + 1}`;
+
+          console.log(`Last tag: ${lastTag || "(none)"} -> should_release=${shouldRelease}, bump=${bump}, next=v${nextVersion}`);
+          fs.appendFileSync(outFile, `should_release=${shouldRelease}\n`);
+          fs.appendFileSync(outFile, `bump=${bump}\n`);
+          fs.appendFileSync(outFile, `version=${nextVersion}\n`);
+          fs.appendFileSync(outFile, `tag=v${nextVersion}\n`);
+          NODE
+
+      # Optional: run your project's verification gate here before tagging (e.g., npm ci && npm run check, go test ./..., pytest)
+      - name: Update version files, tag, and push
+        if: steps.detect.outputs.should_release == 'true'
+        env:
+          NEXT_VERSION: ${{ steps.detect.outputs.version }}
+          NEXT_TAG: ${{ steps.detect.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if [ -f package.json ]; then
+            npm version "$NEXT_VERSION" --no-git-tag-version
+          fi
+          if [ -f VERSION ]; then
+            printf '%s\n' "$NEXT_VERSION" > VERSION
+          fi
+
+          if [ -n "$(git status --porcelain)" ]; then
+            git add -A
+            git commit -m "chore(release): $NEXT_TAG"
+            git tag -a "$NEXT_TAG" -m "$NEXT_TAG"
+            git push origin HEAD:main --follow-tags
+          else
+            git tag -a "$NEXT_TAG" -m "$NEXT_TAG"
+            git push origin "$NEXT_TAG"
+          fi
+
+      - name: Publish GitHub Release
+        if: steps.detect.outputs.should_release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEXT_TAG: ${{ steps.detect.outputs.tag }}
+        run: |
+          gh release create "$NEXT_TAG" --title "$NEXT_TAG" --generate-notes

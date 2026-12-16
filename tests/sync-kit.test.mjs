@@ -277,7 +277,8 @@ describe("examples integrity", () => {
       "examples/README.md",
       "examples/prompts/antigravity-web-multi-repo.md",
       "examples/prompts/single-repo-prompts.md",
-      "examples/github-actions/agent-triage.yml"
+      "examples/github-actions/agent-triage.yml",
+      "examples/github-actions/auto-release.yml"
     ];
     for (const rel of expectedDocs) {
       assert.equal(fs.existsSync(path.join(kitRoot, rel)), true, `missing ${rel}`);

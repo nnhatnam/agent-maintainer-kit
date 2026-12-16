@@ -221,7 +221,7 @@ Browse [examples/README.md](examples/README.md) for copy-pasteable setups across
 | **Multi-Repo Prompts** | [antigravity-web-multi-repo.md](examples/prompts/antigravity-web-multi-repo.md) | 3 prompts (`triage`, `implement`, `review`) running safely across multiple attached GitHub repos |
 | **Single-Repo & CLI** | [single-repo-prompts.md](examples/prompts/single-repo-prompts.md) | Short scheduled prompts, targeted `#issue` / `#PR` prompts, and `agy -p` headless usage |
 | **Stack Configs** | [Node/TS](examples/configs/node-typescript.config.yml) · [Go](examples/configs/go-service.config.yml) · [.NET](examples/configs/dotnet-app.config.yml) · [Python](examples/configs/python-package.config.yml) | Real-world `agent-maintainer.config.yml` files with tailored `verify_commands`, `reject_criteria`, and `defer_criteria` |
-| **Event-Driven CI** | [agent-triage.yml](examples/github-actions/agent-triage.yml) | Trigger Role A (`triage`) on `issues: [opened]` using the `google-antigravity` Python SDK + `GEMINI_API_KEY` |
+| **Event-Driven CI** | [agent-triage.yml](examples/github-actions/agent-triage.yml) · [auto-release.yml](examples/github-actions/auto-release.yml) | Trigger Role A (`triage`) on `issues: [opened]` via `google-antigravity` SDK, and publish zero-token SemVer GitHub Releases on `feat:`/`fix:` merges to `main` |
 
 ---
 
