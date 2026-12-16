@@ -129,6 +129,10 @@ export function parseSimpleConfigYaml(content) {
         currentListKey = null;
         if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
           val = val.slice(1, -1);
+        } else if (val === "true") {
+          val = true;
+        } else if (val === "false") {
+          val = false;
         } else if (/^\d+$/.test(val)) {
           val = Number(val);
         }
@@ -158,6 +162,15 @@ export function validateConfig(cfg) {
   }
   if (typeof cfg.max_fix_retries !== "number" || cfg.max_fix_retries < 0) {
     errors.push("`max_fix_retries` must be a non-negative integer.");
+  }
+  if (cfg.auto_implement !== undefined && !["none", "bugs", "all"].includes(cfg.auto_implement)) {
+    errors.push('`auto_implement` must be one of "none", "bugs", or "all".');
+  }
+  if (cfg.auto_merge !== undefined && typeof cfg.auto_merge !== "boolean") {
+    errors.push("`auto_merge` must be a boolean (true or false).");
+  }
+  if (cfg.review_non_draft_prs !== undefined && typeof cfg.review_non_draft_prs !== "boolean") {
+    errors.push("`review_non_draft_prs` must be a boolean (true or false).");
   }
   return errors;
 }
@@ -285,6 +298,9 @@ export function detectProjectDefaults(targetDir, overrides = {}) {
     reject_criteria: rejectCriteria,
     defer_criteria: deferCriteria,
     ignore_paths: ignorePaths,
+    auto_implement: "all",
+    auto_merge: true,
+    review_non_draft_prs: true,
     max_items_per_run: 10,
     max_fix_retries: 2,
     stale_triage_minutes: 30,
@@ -319,6 +335,14 @@ export function renderConfigYaml(cfg) {
     "",
     "# Paths agents must never waste tokens reading",
     formatYamlList("ignore_paths", cfg.ignore_paths),
+    "",
+    "# Autonomy & human-review gates (preserved across sync-kit upgrades)",
+    "# auto_implement: all (default: AI-only triage->implement) | bugs (auto-fix bugs, human reviews enhancements) | none (human reviews all issues)",
+    `auto_implement: ${cfg.auto_implement ?? "all"}`,
+    "# auto_merge: true (default: AI-only, Role C marks ready & squash-merges when 0 blockers + green CI) | false (Draft PRs, human merges)",
+    `auto_merge: ${cfg.auto_merge ?? true}`,
+    "# review_non_draft_prs: true (default: Role C reviews ready-for-review PRs even without in-review label) | false (opt-in only)",
+    `review_non_draft_prs: ${cfg.review_non_draft_prs ?? true}`,
     "",
     "# Bounded execution & stale-lock guardrails",
     `max_items_per_run: ${cfg.max_items_per_run}`,

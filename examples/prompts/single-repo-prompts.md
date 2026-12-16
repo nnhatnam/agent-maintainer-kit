@@ -24,8 +24,10 @@ Only process issues explicitly labeled `agent-implement`, and open Draft PRs onl
 ```text
 You are a Maintainer PR Reviewer Agent for this repository.
 Read `agent-maintainer.config.yml` and `docs/maintainer-agent.md`, then execute strictly as Role C (`review`), obeying the Claim-Verify-Tiebreak Lock (Section 3.3).
-Post comment-only reviews (`--comment`, never approve or merge). If no PRs await review, exit immediately.
+Post comment-only reviews (`--comment`) and follow `auto_merge` in `agent-maintainer.config.yml` (mark ready & squash-merge when `auto_merge: true`, 0 blockers, and 0 failing CI; never use `--admin`). If no PRs await review, exit immediately.
 ```
+
+> **Human-merge-only mode (`auto_merge: false`):** Set `auto_merge: false` in `agent-maintainer.config.yml` (or change line 3 to `Post comment-only reviews (--comment, never approve or merge).`).
 
 ---
 

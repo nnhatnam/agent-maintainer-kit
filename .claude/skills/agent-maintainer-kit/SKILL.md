@@ -14,7 +14,7 @@ Every target repository gets self-contained local copies so cloud agents (Antigr
 1. **Preview first (`--dry-run`):**
    ```bash
    # Directly from GitHub:
-   npx github:nnhatnam/agent-maintainer-kit#v1.0.0 --target . --dry-run
+   npx github:nnhatnam/agent-maintainer-kit#v1.1.0 --target . --dry-run
 
    # Or from a local clone of agent-maintainer-kit:
    node /path/to/agent-maintainer-kit/bin/sync-kit.mjs --target . --dry-run
@@ -36,13 +36,15 @@ Every target repository gets self-contained local copies so cloud agents (Antigr
    - `reject_criteria`: crisp domain-specific rules for what Triage Agents should reject as `wontfix`
    - `defer_criteria`: conditions for valid ideas that should be parked in `backlog` (with `"Revisit when..."` notes) instead of built prematurely
    - `ignore_paths`: heavy generated/vendor folders agents should never read
+   - `auto_implement`: `all` (default: AI-only — auto-approve verified bugs & enhancements), `bugs` (auto-approve verified bugs; human reviews enhancements only), or `none` (human reviews all issues)
+   - `auto_merge`: `true` (default: AI-only — Role C marks ready & squash-merges after 0 blockers + green CI) or `false` (human merges Draft PRs)
 
 4. **Link the playbook in the target repo's docs:**
    Add a 1-line pointer to `docs/maintainer-agent.md` and `agent-maintainer.config.yml` in `CONTRIBUTING.md`, `GEMINI.md`, `CLAUDE.md`, and `README.md` (and note `agent/issue-<number>` as the reserved atomic branch prefix for automated implementer agents).
 
 5. **Verify sync & config integrity:**
    ```bash
-   npx github:nnhatnam/agent-maintainer-kit#v1.0.0 --target . --check
+   npx github:nnhatnam/agent-maintainer-kit#v1.1.0 --target . --check
    # (Add --skip-templates if custom Issue/PR templates were kept)
    ```
 

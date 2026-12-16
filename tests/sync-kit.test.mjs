@@ -54,14 +54,62 @@ rules_files:
   - CLAUDE.md
 verify_commands:
   - npm run check
+auto_implement: bugs
+auto_merge: false
 max_items_per_run: 10
 max_fix_retries: 2
 `;
     const parsed = parseSimpleConfigYaml(raw);
     assert.equal(parsed.repo, "nnhatnam/demo-app");
     assert.deepEqual(parsed.rules_files, ["GEMINI.md", "CLAUDE.md"]);
+    assert.equal(parsed.auto_implement, "bugs");
+    assert.equal(parsed.auto_merge, false);
     assert.equal(parsed.max_items_per_run, 10);
     assert.deepEqual(validateConfig(parsed), []);
+
+    // Omitting optional auto_implement / auto_merge remains valid for backwards compatibility
+    const legacyCfg = parseSimpleConfigYaml(`
+repo: nnhatnam/legacy-app
+default_branch: main
+rules_files:
+  - README.md
+verify_commands:
+  - npm test
+max_items_per_run: 10
+max_fix_retries: 2
+`);
+    assert.deepEqual(validateConfig(legacyCfg), []);
+
+    // AI-only mode validates cleanly; invalid enum/boolean values fail
+    const aiOnlyCfg = parseSimpleConfigYaml(`
+repo: nnhatnam/ai-app
+default_branch: main
+rules_files:
+  - README.md
+verify_commands:
+  - npm test
+auto_implement: all
+auto_merge: true
+max_items_per_run: 10
+max_fix_retries: 2
+`);
+    assert.equal(aiOnlyCfg.auto_merge, true);
+    assert.deepEqual(validateConfig(aiOnlyCfg), []);
+
+    const badAutonomy = parseSimpleConfigYaml(`
+repo: nnhatnam/bad-app
+default_branch: main
+rules_files:
+  - README.md
+verify_commands:
+  - npm test
+auto_implement: maybe
+auto_merge: yes
+max_items_per_run: 10
+max_fix_retries: 2
+`);
+    const badAutonomyErrors = validateConfig(badAutonomy);
+    assert.equal(badAutonomyErrors.length, 2);
 
     const bad = parseSimpleConfigYaml("repo: owner/repo-name\ndefault_branch: main\n");
     assert.ok(validateConfig(bad).length >= 3);
@@ -86,6 +134,8 @@ describe("stack auto-detection", () => {
       assert.ok(nodeCfg.rules_files.includes("GEMINI.md"));
       assert.ok(nodeCfg.ignore_paths.includes("dist-standalone/"));
       assert.equal(nodeCfg.max_items_per_run, 10);
+      assert.equal(nodeCfg.auto_implement, "all");
+      assert.equal(nodeCfg.auto_merge, true);
 
       fs.writeFileSync(path.join(goDir, "go.mod"), "module example.com/svc\n");
       const goCfg = detectProjectDefaults(goDir, { repo: "nnhatnam/go-svc" });
@@ -141,8 +191,14 @@ describe("sync-kit CLI end-to-end", () => {
       const syncedPlaybook = fs.readFileSync(path.join(dir, "docs", "maintainer-agent.md"), "utf8");
       assert.ok(syncedPlaybook.includes("6-Point Maintainer Scorecard"));
       assert.ok(syncedPlaybook.includes("DEFER / PARK FOR LATER (`backlog`"));
+      assert.ok(syncedPlaybook.includes("auto_implement: bugs"));
+      assert.ok(syncedPlaybook.includes("auto_merge: true"));
+      assert.ok(syncedPlaybook.includes("review_non_draft_prs: false"));
       const syncedCfg = fs.readFileSync(path.join(dir, "agent-maintainer.config.yml"), "utf8");
       assert.ok(syncedCfg.includes("defer_criteria:"));
+      assert.ok(syncedCfg.includes("auto_implement: all"));
+      assert.ok(syncedCfg.includes("auto_merge: true"));
+      assert.ok(syncedCfg.includes("review_non_draft_prs: true"));
       assert.ok(syncedCfg.includes("max_items_per_run: 10"));
       assert.ok(WORKFLOW_LABELS.some((l) => l.name === "backlog"));
 

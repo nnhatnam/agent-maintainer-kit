@@ -10,7 +10,7 @@ Instead of copy-pasting long prompts or duplicating maintainer rules across ever
 
 Running autonomous AI agents on GitHub issues usually breaks down in four ways:
 1. **Duplicate work & race conditions:** Two agents check open issues at the same time and both implement the same issue or post duplicate comments (GitHub labels are not an atomic mutex).
-2. **Low-value / sloppy PRs:** Agents blindly implement junk, gimmicky, out-of-scope, or premature feature requests without pushing back or waiting for human approval.
+2. **Low-value / sloppy PRs:** Agents blindly implement junk, gimmicky, out-of-scope, or premature feature requests without pushing back or gatekeeping.
 3. **Quota burn:** Agents read huge folders (`node_modules/`, `dist/`, lockfiles) or retry broken builds forever.
 4. **Copy-paste drift:** Updating your agent rules means manually editing prompts across every repository.
 
@@ -32,10 +32,7 @@ Running autonomous AI agents on GitHub issues usually breaks down in four ways:
    ├──► wontfix + agent-triaged            (closed: "not planned" — junk / out-of-scope / bloat)
    ├──► backlog + agent-triaged            (open: valid idea, wrong timing — parked with "Revisit when...")
    ├──► needs-human-review + agent-triaged (open: ambiguous / breaking / needs human decision)
-   └──► agent-triaged                      (open: minimal API proposal posted, or question answered)
-              │
-              ▼  [Human approves by adding label]
-       agent-implement
+   └──► agent-triaged + agent-implement    (default: AI-only auto-approval; or `agent-triaged` if human gate enabled)
               │
               ▼  [Role B: implement]  — ATOMIC Git branch lock: agent/issue-<N>
          in-progress ──(fails verify_commands after retries)──► needs-human-review
@@ -43,10 +40,10 @@ Running autonomous AI agents on GitHub issues usually breaks down in four ways:
               ▼  [Draft PR opened with "Closes #<N>"]
           in-review
               │
-              ▼  [Role C: review]  — fresh-context read-only PR critic (never approves/merges)
+              ▼  [Role C: review]  — fresh-context read-only PR critic
         agent-reviewed  (+ needs-human-review if blockers found)
               │
-              ▼  [Human maintainer reviews, approves & merges]
+              ▼  [Default `auto_merge: true`: Role C marks ready & squash-merges after 0 blockers + green CI]
            merged
 ```
 
@@ -75,19 +72,19 @@ Requires **Node.js 18+** (zero external npm packages installed).
 
 ### 1. Preview changes in any target repository (`--dry-run`)
 ```bash
-npx github:nnhatnam/agent-maintainer-kit#v1.0.0 --target . --dry-run
+npx github:nnhatnam/agent-maintainer-kit#v1.1.0 --target . --dry-run
 ```
 
 ### 2. Bootstrap a repository
 ```bash
 # Full setup (docs + Issue/PR templates + auto-detected agent-maintainer.config.yml)
-npx github:nnhatnam/agent-maintainer-kit#v1.0.0 --target .
+npx github:nnhatnam/agent-maintainer-kit#v1.1.0 --target .
 
 # Keep your existing custom .github/ISSUE_TEMPLATE and PULL_REQUEST_TEMPLATE.md
-npx github:nnhatnam/agent-maintainer-kit#v1.0.0 --target . --skip-templates
+npx github:nnhatnam/agent-maintainer-kit#v1.1.0 --target . --skip-templates
 
 # Also add manual GitHub Actions sync workflow and create the 9 workflow labels via gh
-npx github:nnhatnam/agent-maintainer-kit#v1.0.0 --target . --with-sync-workflow --labels
+npx github:nnhatnam/agent-maintainer-kit#v1.1.0 --target . --with-sync-workflow --labels
 ```
 
 *(You can also run from a local clone: `node /path/to/agent-maintainer-kit/bin/sync-kit.mjs --target /path/to/your-repo`.)*
@@ -122,6 +119,11 @@ ignore_paths:
   - dist/
   - package-lock.json
 
+# Autonomy & human-review gates (preserved across sync-kit upgrades)
+auto_implement: all        # all (default) | bugs | none
+auto_merge: true           # true (default) | false
+review_non_draft_prs: true # true (default: reviews ready PRs too) | false (opt-in only)
+
 max_items_per_run: 10
 max_fix_retries: 2
 stale_triage_minutes: 30
@@ -130,9 +132,52 @@ stale_progress_hours: 6
 
 ### 4. Verify sync status (great for CI)
 ```bash
-npx github:nnhatnam/agent-maintainer-kit#v1.0.0 --target . --check
+npx github:nnhatnam/agent-maintainer-kit#v1.1.0 --target . --check
 # Add --skip-templates if your repo keeps custom Issue/PR templates
 ```
+
+---
+
+## Autonomy & Human Review Modes
+
+By default, `agent-maintainer-kit` runs in **AI-Only mode (no human review required)**:
+- Role A (`triage`) evaluates every bug and enhancement against the 6-point scorecard and automatically adds `agent-implement` to valid, non-breaking issues.
+- Role B (`implement`) acquires the atomic branch lock, passes all `verify_commands`, and opens a **Draft PR** (`in-review`).
+- Role C (`review`) runs an independent fresh-context audit; if **0 Blocking Issues** and **0 failing CI checks** are found, it marks the PR ready (`gh pr ready`) and squash-merges it automatically (`gh pr merge --auto --squash --delete-branch`).
+
+All autonomy settings live in **`agent-maintainer.config.yml`** (never hardcoded in `docs/maintainer-agent.md`), so your choice **persists permanently across every future `sync-kit` upgrade**:
+
+| Mode | `auto_implement` | `auto_merge` | Bugs | Enhancements | PR Merge |
+|---|---|---|---|---|---|
+| **1 · Default — AI-Only (No Human Review)** | `all` | `true` | Triage auto-adds `agent-implement` | Triage auto-adds `agent-implement` | Role C marks ready & squash-merges after 0 blockers + green CI |
+| **2 · Auto-Fix Bugs, Human Reviews Enhancements Only** | `bugs` | `false` | Triage auto-adds `agent-implement` | Human adds `agent-implement` | Human merges *(or keep `auto_merge: true` to auto-merge clean PRs)* |
+| **3 · Full Human Review (Bugs, Enhancements & Merges)** | `none` | `false` | Human adds `agent-implement` | Human adds `agent-implement` | Human merges |
+
+### Default AI-Only Setup (One-Time GitHub Repo Settings)
+
+To let Role C merge PRs cleanly with zero human steps on GitHub:
+- **Settings → General → Pull Requests:** Enable **Allow squash merging**, **Allow auto-merge**, and **Automatically delete head branches**.
+- **Settings → Branches / Rulesets (`main`):** Require your CI status checks to pass, and **do not require a human PR approval** (GitHub blocks an account from approving its own PR unless Role B and Role C authenticate as two separate GitHub accounts/Apps).
+
+Built-in safety circuit breakers stay active even in AI-only mode:
+- The **6-Point Maintainer Scorecard** still rejects junk (`wontfix`), parks premature ideas (`backlog`), and escalates ambiguous, breaking, or unsafe requests to `needs-human-review`.
+- Role B still opens a **Draft PR** first so nothing can merge before Role C finishes its independent fresh-context audit.
+- Role C **never merges** if any Blocking Issue is found, if `needs-human-review` is present, or if any CI check fails, and **never** uses `--force` or `--admin`.
+
+### Optional: Re-Enable Human Review (Enhancements Only or Everything)
+
+Edit **`agent-maintainer.config.yml`** in your target repository (do **not** hand-edit `docs/maintainer-agent.md`, which gets overwritten on kit upgrades):
+
+- **Keep bugs fully automated, review enhancements only:**
+  ```yaml
+  auto_implement: bugs
+  auto_merge: false
+  ```
+- **Require human review for both bugs and enhancements (and manual PR merges):**
+  ```yaml
+  auto_implement: none
+  auto_merge: false
+  ```
 
 ---
 
@@ -161,7 +206,7 @@ Quick single-repo preview (full details in `docs/maintainer-agent.md`):
   ```text
   You are a Maintainer PR Reviewer Agent for this repository.
   Read `agent-maintainer.config.yml` and `docs/maintainer-agent.md`, then execute strictly as Role C (`review`), obeying the Claim-Verify-Tiebreak Lock (Section 3.3).
-  Post comment-only reviews (`--comment`, never approve or merge). If no PRs await review, exit immediately.
+  Post comment-only reviews (`--comment`) and follow `auto_merge` in `agent-maintainer.config.yml` (mark ready & squash-merge when `auto_merge: true`, 0 blockers, and 0 failing CI; never use `--admin`). If no PRs await review, exit immediately.
   ```
 
 ---

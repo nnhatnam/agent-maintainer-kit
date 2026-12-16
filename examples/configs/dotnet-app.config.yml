@@ -28,6 +28,9 @@ ignore_paths:
   - obj/
   - TestResults/
 
+auto_implement: all
+auto_merge: true
+
 max_items_per_run: 10
 max_fix_retries: 2
 stale_triage_minutes: 30

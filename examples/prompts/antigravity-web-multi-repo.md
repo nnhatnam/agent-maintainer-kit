@@ -11,8 +11,8 @@ Staggering start minutes prevents contention and keeps quota consumption predict
 | Automation | Role | Suggested Model | Suggested Cadence | Quota Impact |
 |---|---|---|---|---|
 | **1 · Triage** | Role A (`triage`) | Fast / lightweight (e.g., `Gemini 4 Hydrogen`) | Every 6h or daily at `:00` | Very low (exits in 1 step if empty) |
-| **2 · Implement** | Role B (`implement`) | Flagship coding (e.g., `Gemini 4 Neon`) | Every 6h or daily at `:15` | Runs only when you add `agent-implement` |
-| **3 · PR Review** | Role C (`review`) | Fresh critic (`Gemini 4 Neon` or `Carbon`) | Every 6h or daily at `:30` | Runs only on open `in-review` PRs |
+| **2 · Implement** | Role B (`implement`) | Flagship coding (e.g., `Gemini 4 Neon`) | Every 6h or daily at `:15` | Runs on `agent-implement` issues (auto-labeled by Role A by default) |
+| **3 · PR Review** | Role C (`review`) | Fresh critic (`Gemini 4 Neon` or `Carbon`) | Every 6h or daily at `:30` | Runs on open ready PRs, `in-review` PRs, and `agent/issue-*` Draft PRs |
 
 ---
 
@@ -53,9 +53,11 @@ You are a Maintainer PR Reviewer Agent running in a workspace with one or more G
 1. Discover every repository root in this workspace that contains both `agent-maintainer.config.yml` and `docs/maintainer-agent.md` (check `.` first, then up to 2 directory levels deep; ignore `node_modules/`, `dist/`, `.git/`). Skip any repo without those two files.
 2. Process each discovered repository independently in strict isolation — NEVER mix diffs or context between repositories.
 3. For each repository, read its `agent-maintainer.config.yml` and `docs/maintainer-agent.md`, then execute strictly as Role C (`review`), obeying the Claim-Verify-Tiebreak Lock (Section 3.3).
-   - Post comment-only reviews (`--comment`, NEVER `--approve`, NEVER push commits or merge PRs).
+   - Post comment-only reviews (`--comment`, NEVER `--approve` or push commits) and follow each repository's `auto_merge` setting in `agent-maintainer.config.yml` (mark ready & squash-merge when `auto_merge: true`, 0 Blocking Issues, and 0 failing CI checks; NEVER use `--admin`).
 4. Cap total work to at most 10 PRs across all repositories per run (respecting each repository's `max_items_per_run`). If no PRs await review across all repositories, reply "No PRs awaiting review." and exit immediately.
 ```
+
+> **Human-merge-only mode (`auto_merge: false`):** Any repo that sets `auto_merge: false` in `agent-maintainer.config.yml` will automatically stop at a comment-only review and wait for human merge.
 
 ---
 
@@ -63,7 +65,7 @@ You are a Maintainer PR Reviewer Agent running in a workspace with one or more G
 
 1. Bootstrap the new repository once:
    ```bash
-   npx github:nnhatnam/agent-maintainer-kit#v1.0.0 --target . --labels
+   npx github:nnhatnam/agent-maintainer-kit#v1.1.0 --target . --labels
    ```
 2. Customize `agent-maintainer.config.yml` (`reject_criteria`, `defer_criteria`, `verify_commands`) and push to its default branch.
 3. Attach the new repository to your Antigravity Web Remote Project — all 3 automations above pick it up automatically on their next scheduled run.

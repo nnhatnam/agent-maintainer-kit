@@ -16,6 +16,9 @@ Before doing anything else, read **`agent-maintainer.config.yml`** at the reposi
 - `reject_criteria` — project-specific hard rejection rules (`wontfix`)
 - `defer_criteria` — criteria for valid ideas that should be parked for later (`backlog`) instead of implemented now
 - `ignore_paths` — directories/files agents must never waste tokens reading
+- `auto_implement` — issue approval mode (`all` [default: AI-only — auto-approve verified bugs & enhancements], `bugs` [auto-approve verified bugs; human reviews enhancements only], `none` [human reviews both bugs & enhancements])
+- `auto_merge` — PR merge mode (`true` [default: AI-only — Role C marks PR ready & squash-merges when 0 Blocking Issues + CI passes], `false` [Draft PRs only, human merges])
+- `review_non_draft_prs` — whether Role C automatically reviews open ready-for-review PRs (`isDraft: false`) even without the `in-review` label or an `agent/issue-*` branch (`true` [default], `false` [opt-in only via `in-review` label or `agent/issue-*` branch])
 - `max_items_per_run` — maximum issues or PRs to process in a single run (default: `10`)
 - `max_fix_retries` — maximum verification retry loops before escalating to a human (default: `2`)
 - `stale_triage_minutes` / `stale_progress_hours` — stale lock thresholds (defaults: `30` min / `6` hours)
@@ -29,11 +32,12 @@ Throughout this playbook, `<REPO>` refers to `repo` and `<BASE>` refers to `defa
 1. **Strict Single-Repo Scope (`<REPO>` ONLY):**
    - Every GitHub Issue, Pull Request, branch, comment, and API call MUST target **`<REPO>`** exclusively.
    - Never file issues, open PRs, push commits, or interact with external/public repositories or unrelated repos on behalf of this project.
-2. **Never Bypass Human Merge Control:**
+2. **Never Bypass Safety & Merge Controls:**
    - Never commit directly to `<BASE>`.
    - Never force-push (`git push --force` or `--force-with-lease`).
    - Never delete another agent's remote branch.
-   - Never approve or merge Pull Requests, and never create/push release tags (`v*`).
+   - Never approve PRs with `--approve` (unless explicitly using a separate bot account configured for approvals), never use `--admin` to bypass branch protection, and never create/push release tags (`v*`).
+   - **Never merge Pull Requests** unless `auto_merge: true` (default) in `agent-maintainer.config.yml`, Role C (`review`) has verified **0 Blocking Issues**, and all required CI checks are green. (When `auto_merge: false`, never merge.)
 3. **Never Leak Private Data:**
    - Never paste secrets, credentials, internal hostnames, customer data, or proprietary business data into issues, comments, commits, or PRs.
 4. **Stay Quota-Efficient:**
@@ -54,10 +58,7 @@ GitHub labels are the shared coordination board between multiple agents and the 
    ├──► wontfix + agent-triaged            (closed: "not planned" — junk / inappropriate / out-of-scope)
    ├──► backlog + agent-triaged            (open: valid idea, wrong timing — parked with "Revisit when" criteria)
    ├──► needs-human-review + agent-triaged (open: ambiguous / breaking / requires human product call)
-   └──► agent-triaged                      (open: ready-now engineering proposal posted, or question answered)
-              │
-              ▼  [Human approves by adding label (removing backlog if previously deferred)]
-       agent-implement
+   └──► agent-triaged + agent-implement    (default `auto_implement: all` — ready-now issue auto-approved; or `agent-triaged` only if human gate enabled)
               │
               ▼  [Role: implement]  (ATOMIC lock: non-force push agent/issue-<N>)
          in-progress ──(blocked / verify fails after max_fix_retries)──► needs-human-review
@@ -65,10 +66,10 @@ GitHub labels are the shared coordination board between multiple agents and the 
               ▼  [Draft PR opened with "Closes #<N>"]
           in-review
               │
-              ▼  [Role: review]  (transient lock: agent-reviewing; read-only)
+              ▼  [Role: review]  (transient lock: agent-reviewing; read-only on code)
         agent-reviewed  (+ needs-human-review if blockers found)
               │
-              ▼  [Human maintainer reviews, approves & squash-merges PR]
+              ▼  [Default `auto_merge: true`: Role C marks ready & squash-merges after 0 blockers + green CI; or Human merges if `auto_merge: false`]
            merged
 ```
 
@@ -79,7 +80,7 @@ GitHub labels are the shared coordination board between multiple agents and the 
 | `agent-triaging` | Transient lock while a Triage Agent is evaluating an issue | `triage` |
 | `agent-triaged` | Initial triage completed (evaluation, answer, proposal, deferral, rejection, or escalation posted) | `triage` |
 | `backlog` | Valid idea deferred for later — parked with explicit "Revisit when..." unblock criteria (do NOT implement yet) | `triage` / Human |
-| `agent-implement` | **Human approval gate** — authorizes an Implementation Agent to code a Draft PR | **Human only** |
+| `agent-implement` | **Implementation trigger** — authorizes an Implementation Agent to code a Draft PR | `triage` (default `auto_implement: all`, or bugs only under `bugs`) / Human |
 | `in-progress` | Locked by the winning Implementation Agent on branch `agent/issue-<N>` | `implement` |
 | `in-review` | Draft PR opened and ready for automated review + human review | `implement` |
 | `agent-reviewing` | Transient lock while a Reviewer Agent is reviewing a PR | `review` |
@@ -207,17 +208,21 @@ Triage and Reviewer agents do not push branches. To eliminate duplicate comments
      - **5. PROPOSE — READY NOW (`agent-triaged` — passes all 6 checks):**
        - Post a concise engineering proposal:
          1. **Evaluation Summary:** Confirm how it passes all 6 scorecard checks (including why a smaller/no-code alternative isn't sufficient)
-         2. **Proposed API / Design:** Minimal, idiomatic interface & usage snippet
+         2. **Proposed API / Design:** Minimal, idiomatic interface & usage snippet (or root cause & minimal fix for bugs)
          3. **Implementation Plan:** Exact files to add/modify, architecture constraints, test plan
          4. **Risk & Complexity:** `small` / `medium` / `large` + trade-offs
-       - End with: `Add the \`agent-implement\` label to approve this plan and have an Implementation Agent open a Draft PR.`
-       - Swap `agent-triaging` -> `agent-triaged`.
+       - Apply labels based on `auto_implement` in `agent-maintainer.config.yml` (default: `all`):
+         - **`auto_implement: all` (default — AI-only, no human issue gate):** End with `Auto-approved for implementation (\`auto_implement: all\`).` and swap `agent-triaging` -> `agent-triaged` + `agent-implement`. *(Never bypass Outcomes 2–4: junk still closes as `wontfix`, premature ideas park in `backlog`, and ambiguous/breaking/unsafe items still escalate to `needs-human-review`.)*
+         - **`auto_implement: bugs` (auto-approve bugs, human reviews enhancements only):**
+           - If the issue is a **verified, non-breaking bug** (carries the `bug` label or is clearly a concrete bug report with no breaking changes or open design questions): end with `Auto-approved for implementation (\`auto_implement: bugs\`).` and swap `agent-triaging` -> `agent-triaged` + `agent-implement`.
+           - For all **enhancements / feature requests**: require human review — end with `Add the \`agent-implement\` label to approve this plan and have an Implementation Agent open a Draft PR.` and swap `agent-triaging` -> `agent-triaged`.
+         - **`auto_implement: none` (human reviews bugs & enhancements):** End with `Add the \`agent-implement\` label to approve this plan and have an Implementation Agent open a Draft PR.` Swap `agent-triaging` -> `agent-triaged`.
 
 ---
 
-### Role B: `implement` (Builder — Only Human-Approved Issues)
+### Role B: `implement` (Builder — Only Approved Issues)
 
-**Goal:** Turn human-approved (`agent-implement`) issues into clean, verified **Draft PRs** without colliding with sibling agents or compromising code quality.
+**Goal:** Turn approved (`agent-implement`) issues into clean, verified **Draft PRs** without colliding with sibling agents or compromising code quality.
 
 1. **Fast Pre-Check:**
    - Run `gh issue list -R <REPO> --state open --label agent-implement --limit 30 --json number,title,labels,body`.
@@ -244,11 +249,15 @@ Triage and Reviewer agents do not push branches. To eliminate duplicate comments
 
 ### Role C: `review` (Strict Critic — Read-Only on Code)
 
-**Goal:** Provide an independent, fresh-context quality audit on every Draft PR before the human maintainer reviews it. **Never push commits, never approve PRs, and never merge PRs.**
+**Goal:** Provide an independent, fresh-context quality audit on every eligible open PR before merge. **Never push commits, never use `--admin`, and never merge unless `auto_merge: true` in `agent-maintainer.config.yml` with 0 Blocking Issues and passing CI.**
 
 1. **Fast Pre-Check:**
    - Run `gh pr list -R <REPO> --state open --limit 30 --json number,title,headRefName,labels,isDraft`.
-   - Eligible PRs have label `in-review` (or branch `agent/issue-*`) and do **NOT** have `agent-reviewing` or `agent-reviewed`.
+   - Eligible PRs do **NOT** carry `agent-reviewing`, `agent-reviewed`, or `wontfix`, AND match **any** of:
+     1. Ready for review (`isDraft: false`), unless `review_non_draft_prs: false` in `agent-maintainer.config.yml`
+     2. Carries the `in-review` label
+     3. Head branch matches `agent/issue-*`
+   - *(To request a fresh re-review after pushing fixes to an already-reviewed PR, remove the `agent-reviewed` label.)*
    - If 0 eligible PRs -> reply `"No PRs awaiting automated review."` and **exit immediately**.
 2. **Process up to `max_items_per_run` eligible PRs:**
    - Acquire the **Claim-Verify-Tiebreak Lock** (Section 3.3, `role=review`). Abort immediately if you lose the tie-break.
@@ -262,7 +271,15 @@ Triage and Reviewer agents do not push branches. To eliminate duplicate comments
      - **Blocking Issues** (must fix before merge)
      - **Non-Blocking Suggestions**
      - **Checklist Summary**
-   - Swap `agent-reviewing` -> `agent-reviewed`. If any Blocking Issues were found, also add `needs-human-review`.
+   - Swap `agent-reviewing` -> `agent-reviewed`.
+   - **Merge / Handoff Decision (reads `auto_merge` in `agent-maintainer.config.yml`, default `true`):**
+     - **If ANY Blocking Issues were found:** Add `needs-human-review` and **STOP** (keep PR as Draft; never merge even when `auto_merge: true`).
+     - **If 0 Blocking Issues and `auto_merge: true` (default — AI-only mode):**
+       1. Confirm the PR does NOT carry `needs-human-review`, has no merge conflicts, and `gh pr checks <pr> -R <REPO>` shows **0 failing checks**. *(If any check failed, add `needs-human-review` and stop.)*
+       2. If the PR is still a Draft (`isDraft: true`), mark it ready for review: `gh pr ready <pr> -R <REPO>`.
+       3. Enable squash auto-merge: `gh pr merge <pr> -R <REPO> --auto --squash --delete-branch` (if repo auto-merge is disabled and all checks are already passing, run `gh pr merge <pr> -R <REPO> --squash --delete-branch`; **never** pass `--admin`).
+       4. If the merge command fails (e.g., branch protection requires a human approval or merge conflict), add `needs-human-review` and comment with the exact reason.
+     - **If 0 Blocking Issues and `auto_merge: false` (human-merge mode):** Stop and hand off to the human maintainer to review, approve, and merge.
 
 ---
 
@@ -288,5 +305,7 @@ Only process issues explicitly labeled `agent-implement`, and open Draft PRs onl
 ```text
 You are a Maintainer PR Reviewer Agent for this repository.
 Read `agent-maintainer.config.yml` and `docs/maintainer-agent.md`, then execute strictly as Role C (`review`), obeying the Claim-Verify-Tiebreak Lock (Section 3.3).
-Post comment-only reviews (`--comment`, never approve or merge). If no PRs await review, exit immediately.
+Post comment-only reviews (`--comment`) and follow the `auto_merge` rules in `agent-maintainer.config.yml` (mark ready & squash-merge when `auto_merge: true`, 0 blockers, and 0 failing CI; never use `--admin`). If no PRs await review, exit immediately.
 ```
+
+*(If you opt into human-only merging with `auto_merge: false`, you can tighten line 3 to: `Post comment-only reviews (--comment, never approve or merge). If no PRs await review, exit immediately.`)*

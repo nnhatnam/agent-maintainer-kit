@@ -1,6 +1,6 @@
 {
   "name": "agent-maintainer-kit",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Reusable, zero-dependency multi-agent GitHub maintainer playbook (triage, implement, review), atomic collision-free locking protocol, issue/PR templates, and sync CLI.",
   "type": "module",
   "bin": {

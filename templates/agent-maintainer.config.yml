@@ -35,6 +35,14 @@ ignore_paths:
   - dist/
   - package-lock.json
 
+# Autonomy & human-review gates (preserved across sync-kit upgrades)
+# auto_implement: all (default: AI-only triage->implement) | bugs (auto-fix bugs, human reviews enhancements) | none (human reviews all issues)
+auto_implement: all
+# auto_merge: true (default: AI-only, Role C marks ready & squash-merges when 0 blockers + green CI) | false (Draft PRs, human merges)
+auto_merge: true
+# review_non_draft_prs: true (default: Role C reviews ready-for-review PRs even without in-review label) | false (opt-in only)
+review_non_draft_prs: true
+
 # Bounded execution & stale-lock guardrails
 max_items_per_run: 10
 max_fix_retries: 2
