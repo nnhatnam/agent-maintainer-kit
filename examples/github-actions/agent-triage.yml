@@ -1,0 +1,77 @@
+# Example: Event-driven GitHub Actions workflow for Role A (Triage)
+# Copy to `.github/workflows/agent-triage.yml` in a repository synced with `agent-maintainer-kit`.
+# Requires a `GEMINI_API_KEY` Actions secret from Google AI Studio.
+#
+# Note: Only runs cheap read-only triage on newly opened issues (never pushes code or merges PRs).
+
+name: Maintainer Agent Triage
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: agent-triage-issue-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  triage:
+    name: Triage New Issue (Role A)
+    # Restrict to repository owner/members/collaborators to avoid untrusted prompt injection on public repos
+    if: >-
+      github.event.issue.author_association == 'OWNER' ||
+      github.event.issue.author_association == 'MEMBER' ||
+      github.event.issue.author_association == 'COLLABORATOR'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Google Antigravity SDK
+        run: pip install --quiet google-antigravity
+
+      - name: Run Role A (Triage) on opened issue
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          python - <<'PY'
+          import asyncio
+          import os
+          from google.antigravity import Agent, CapabilitiesConfig, LocalAgentConfig
+
+          issue_num = os.environ["ISSUE_NUMBER"]
+
+          async def main():
+              config = LocalAgentConfig(
+                  system_instructions=(
+                      "You are a Maintainer Triage Agent. Strictly follow "
+                      "`agent-maintainer.config.yml` and Role A (`triage`) in "
+                      "`docs/maintainer-agent.md`. Never edit files or push branches."
+                  ),
+                  capabilities=CapabilitiesConfig(),
+              )
+              async with Agent(config) as agent:
+                  prompt = (
+                      f"Read `agent-maintainer.config.yml` and `docs/maintainer-agent.md`, "
+                      f"then execute Role A (`triage`) strictly for issue #{issue_num}. "
+                      f"Apply the 6-Point Maintainer Scorecard and Claim-Verify-Tiebreak Lock."
+                  )
+                  response = await agent.chat(prompt)
+                  async for chunk in response:
+                      print(chunk, end="", flush=True)
+                  print()
+
+          asyncio.run(main())
+          PY

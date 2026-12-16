@@ -138,7 +138,12 @@ npx github:nnhatnam/agent-maintainer-kit#v1.0.0 --target . --check
 
 ## Using With Cloud Automations (Antigravity Web, Claude Code, CI)
 
-Once synced into your repo, each cloud automation only needs a **3-line prompt** (full details in `docs/maintainer-agent.md`):
+Once synced into your repo, each cloud automation only needs a short prompt — choose **single-repo** or **multi-repo** depending on how your workspace is configured:
+
+- **Managing multiple repos at once (Antigravity Web Remote Project):** See [examples/prompts/antigravity-web-multi-repo.md](examples/prompts/antigravity-web-multi-repo.md) for the 3 copy-paste multi-repo prompts (`triage`, `implement`, `review`) that auto-discover every configured repo in the workspace and run each in strict isolation.
+- **Single-repo & on-demand runs (`agy`, Claude Code, Antigravity Web):** See [examples/prompts/single-repo-prompts.md](examples/prompts/single-repo-prompts.md).
+
+Quick single-repo preview (full details in `docs/maintainer-agent.md`):
 
 - **Triage Automation** *(lightweight model, e.g. daily or every 6h at `:00`)*:
   ```text
@@ -158,6 +163,19 @@ Once synced into your repo, each cloud automation only needs a **3-line prompt**
   Read `agent-maintainer.config.yml` and `docs/maintainer-agent.md`, then execute strictly as Role C (`review`), obeying the Claim-Verify-Tiebreak Lock (Section 3.3).
   Post comment-only reviews (`--comment`, never approve or merge). If no PRs await review, exit immediately.
   ```
+
+---
+
+## Examples
+
+Browse [examples/README.md](examples/README.md) for copy-pasteable setups across different tools and stacks:
+
+| Category | Example | What It Shows |
+|---|---|---|
+| **Multi-Repo Prompts** | [antigravity-web-multi-repo.md](examples/prompts/antigravity-web-multi-repo.md) | 3 prompts (`triage`, `implement`, `review`) running safely across multiple attached GitHub repos |
+| **Single-Repo & CLI** | [single-repo-prompts.md](examples/prompts/single-repo-prompts.md) | Short scheduled prompts, targeted `#issue` / `#PR` prompts, and `agy -p` headless usage |
+| **Stack Configs** | [Node/TS](examples/configs/node-typescript.config.yml) · [Go](examples/configs/go-service.config.yml) · [.NET](examples/configs/dotnet-app.config.yml) · [Python](examples/configs/python-package.config.yml) | Real-world `agent-maintainer.config.yml` files with tailored `verify_commands`, `reject_criteria`, and `defer_criteria` |
+| **Event-Driven CI** | [agent-triage.yml](examples/github-actions/agent-triage.yml) | Trigger Role A (`triage`) on `issues: [opened]` using the `google-antigravity` Python SDK + `GEMINI_API_KEY` |
 
 ---
 
@@ -214,6 +232,10 @@ agent-maintainer-kit/
 │       ├── ISSUE_TEMPLATE/                  # Structured GitHub Issue Forms (question, feat, bug)
 │       ├── PULL_REQUEST_TEMPLATE.md         # Standard PR checklist
 │       └── workflows/sync-maintainer-kit.yml # Optional manual workflow_dispatch kit updater
+├── examples/
+│   ├── prompts/                             # Multi-repo & single-repo prompts (Antigravity Web, agy, Claude)
+│   ├── configs/                             # Sample agent-maintainer.config.yml (Node/TS, Go, .NET, Python)
+│   └── github-actions/                      # Event-driven GitHub Actions triage example
 ├── skills/agent-maintainer-kit/SKILL.md     # AI bootstrapping skill (synced to .claude/ & .agents/)
 ├── scripts/check-skills-sync.mjs            # Verifies all 3 SKILL.md copies stay identical
 └── tests/sync-kit.test.mjs                  # Zero-dependency Node built-in test suite

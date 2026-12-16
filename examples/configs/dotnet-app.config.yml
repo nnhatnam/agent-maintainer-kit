@@ -1,0 +1,34 @@
+# Example: .NET / C# web application or worker service
+repo: example-org/inventory-service
+default_branch: main
+
+rules_files:
+  - GEMINI.md
+  - CLAUDE.md
+  - CONTRIBUTING.md
+  - README.md
+
+verify_commands:
+  - dotnet build --no-restore
+  - dotnet test --no-build
+
+reject_criteria:
+  - Junk, speculative, or unsafe requests without a clear business or reliability need
+  - Introduces unapproved NuGet packages or non-MIT/Apache-compatible licenses
+  - Mixes infrastructure/database concerns directly into domain models
+  - Hardcodes connection strings, secrets, or environment-specific endpoints
+
+defer_criteria:
+  - Blocked by a planned .NET LTS runtime upgrade
+  - Premature generalization for a single internal workflow (revisit when a second team adopts it)
+  - Optional admin UI polish with low operational urgency
+
+ignore_paths:
+  - bin/
+  - obj/
+  - TestResults/
+
+max_items_per_run: 2
+max_fix_retries: 2
+stale_triage_minutes: 30
+stale_progress_hours: 6

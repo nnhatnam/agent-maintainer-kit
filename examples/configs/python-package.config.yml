@@ -1,0 +1,36 @@
+# Example: Python package or FastAPI service
+repo: example-org/data-pipeline-sdk
+default_branch: main
+
+rules_files:
+  - GEMINI.md
+  - CLAUDE.md
+  - CONTRIBUTING.md
+  - README.md
+
+verify_commands:
+  - ruff check .
+  - pytest
+
+reject_criteria:
+  - Junk, low-effort, or speculative requests lacking a reproducible use case
+  - Adds heavy native/ML dependencies to the core package instead of optional extras
+  - Drops supported Python versions without a deprecation cycle
+  - Executes arbitrary shell or eval strings from untrusted user input
+
+defer_criteria:
+  - Blocked by an upstream dependency release or Python version bump
+  - Premature connector/plugin abstraction with only one concrete target so far
+  - Low-priority formatting or CLI sugar with ongoing maintenance overhead
+
+ignore_paths:
+  - .venv/
+  - __pycache__/
+  - .pytest_cache/
+  - dist/
+  - build/
+
+max_items_per_run: 2
+max_fix_retries: 2
+stale_triage_minutes: 30
+stale_progress_hours: 6

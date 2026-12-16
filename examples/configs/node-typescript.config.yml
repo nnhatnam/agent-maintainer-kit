@@ -1,0 +1,37 @@
+# Example: React + TypeScript UI component library
+repo: example-org/design-system-ui
+default_branch: main
+
+rules_files:
+  - GEMINI.md
+  - CLAUDE.md
+  - CONTRIBUTING.md
+  - docs/architecture.md
+  - docs/components.md
+
+verify_commands:
+  - npm run typecheck
+  - npm test
+  - npm run build
+
+reject_criteria:
+  - Junk, low-effort, gimmicky, or unsafe requests lacking a concrete product use case
+  - Duplicates an upstream primitive already provided by our base UI library
+  - One-off page-specific widget belonging in a consuming app rather than a shared library
+  - Adds heavy runtime dependencies or hardcoded light/dark hex colors instead of design tokens
+
+defer_criteria:
+  - Premature abstraction requested by only one app (revisit once 2+ apps need the pattern)
+  - Blocked by an upcoming React or upstream UI library major release
+  - Nice-to-have animation or style variant whose maintenance/bundle cost outweighs current urgency
+
+ignore_paths:
+  - node_modules/
+  - dist/
+  - coverage/
+  - package-lock.json
+
+max_items_per_run: 2
+max_fix_retries: 2
+stale_triage_minutes: 30
+stale_progress_hours: 6

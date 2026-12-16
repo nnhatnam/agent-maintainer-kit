@@ -207,3 +207,28 @@ describe("install-ai.mjs", () => {
     }
   });
 });
+
+describe("examples integrity", () => {
+  it("ships valid example stack configs and prompt/workflow guides", () => {
+    const expectedDocs = [
+      "examples/README.md",
+      "examples/prompts/antigravity-web-multi-repo.md",
+      "examples/prompts/single-repo-prompts.md",
+      "examples/github-actions/agent-triage.yml"
+    ];
+    for (const rel of expectedDocs) {
+      assert.equal(fs.existsSync(path.join(kitRoot, rel)), true, `missing ${rel}`);
+    }
+
+    const configDir = path.join(kitRoot, "examples", "configs");
+    const configFiles = fs.readdirSync(configDir).filter((f) => f.endsWith(".yml"));
+    assert.ok(configFiles.length >= 4, "expected at least 4 stack config examples");
+
+    for (const file of configFiles) {
+      const parsed = parseSimpleConfigYaml(fs.readFileSync(path.join(configDir, file), "utf8"));
+      assert.deepEqual(validateConfig(parsed), [], `${file} should pass validateConfig`);
+      assert.ok(Array.isArray(parsed.reject_criteria) && parsed.reject_criteria.length > 0, `${file} needs reject_criteria`);
+      assert.ok(Array.isArray(parsed.defer_criteria) && parsed.defer_criteria.length > 0, `${file} needs defer_criteria`);
+    }
+  });
+});

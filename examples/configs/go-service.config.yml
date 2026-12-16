@@ -1,0 +1,34 @@
+# Example: Go backend microservice
+repo: example-org/orders-api
+default_branch: main
+
+rules_files:
+  - GEMINI.md
+  - CLAUDE.md
+  - CONTRIBUTING.md
+  - docs/architecture.md
+
+verify_commands:
+  - go vet ./...
+  - go test -race ./...
+
+reject_criteria:
+  - Junk, vague, or off-topic requests with no concrete operational or API use case
+  - Adds third-party Go dependencies for tasks cleanly handled by the Go standard library
+  - Introduces breaking changes to existing HTTP/gRPC contracts without a versioned migration plan
+  - Bypasses authentication, authorization, or structured audit logging middleware
+
+defer_criteria:
+  - Performance micro-optimization without benchmark evidence of a real bottleneck
+  - Blocked by an upstream schema migration or shared platform service release
+  - Nice-to-have multi-region capability not needed for current deployment topology
+
+ignore_paths:
+  - vendor/
+  - bin/
+  - tmp/
+
+max_items_per_run: 2
+max_fix_retries: 2
+stale_triage_minutes: 30
+stale_progress_hours: 6
