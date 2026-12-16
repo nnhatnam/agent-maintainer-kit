@@ -285,7 +285,7 @@ export function detectProjectDefaults(targetDir, overrides = {}) {
     reject_criteria: rejectCriteria,
     defer_criteria: deferCriteria,
     ignore_paths: ignorePaths,
-    max_items_per_run: 2,
+    max_items_per_run: 10,
     max_fix_retries: 2,
     stale_triage_minutes: 30,
     stale_progress_hours: 6

@@ -16,7 +16,7 @@ Before doing anything else, read **`agent-maintainer.config.yml`** at the reposi
 - `reject_criteria` — project-specific hard rejection rules (`wontfix`)
 - `defer_criteria` — criteria for valid ideas that should be parked for later (`backlog`) instead of implemented now
 - `ignore_paths` — directories/files agents must never waste tokens reading
-- `max_items_per_run` — maximum issues or PRs to process in a single run (default: `2`)
+- `max_items_per_run` — maximum issues or PRs to process in a single run (default: `10`)
 - `max_fix_retries` — maximum verification retry loops before escalating to a human (default: `2`)
 - `stale_triage_minutes` / `stale_progress_hours` — stale lock thresholds (defaults: `30` min / `6` hours)
 
@@ -220,11 +220,11 @@ Triage and Reviewer agents do not push branches. To eliminate duplicate comments
 **Goal:** Turn human-approved (`agent-implement`) issues into clean, verified **Draft PRs** without colliding with sibling agents or compromising code quality.
 
 1. **Fast Pre-Check:**
-   - Run `gh issue list -R <REPO> --state open --label agent-implement --limit 20 --json number,title,labels,body`.
+   - Run `gh issue list -R <REPO> --state open --label agent-implement --limit 30 --json number,title,labels,body`.
    - Exclude issues carrying `in-progress`, `in-review`, `backlog`, `wontfix`, or `needs-human-review`.
    - Fetch open PRs (`gh pr list -R <REPO> --state open --json number,title,headRefName,body`) and remote branches (`git fetch origin --prune`). Exclude issues that already have an open PR or `origin/agent/issue-<N>`.
    - If 0 eligible issues -> reply `"No approved issues ready to implement."` and **exit immediately**.
-2. **Process up to `max_items_per_run` eligible issues (1 recommended for large changes):**
+2. **Process up to `max_items_per_run` eligible issues (default: `10`):**
    - **Acquire the Atomic Git Branch Lock** (Section 3.2: non-force push `agent/issue-<number>`). Abort immediately if push fails.
    - Read all `rules_files` from `agent-maintainer.config.yml` plus the issue body and any approved triage proposal comments.
    - Implement cleanly following every project rule, keeping diffs focused and idiomatic, and adding unit/integration tests + docs updates as required by the repo.
@@ -247,7 +247,7 @@ Triage and Reviewer agents do not push branches. To eliminate duplicate comments
 **Goal:** Provide an independent, fresh-context quality audit on every Draft PR before the human maintainer reviews it. **Never push commits, never approve PRs, and never merge PRs.**
 
 1. **Fast Pre-Check:**
-   - Run `gh pr list -R <REPO> --state open --limit 20 --json number,title,headRefName,labels,isDraft`.
+   - Run `gh pr list -R <REPO> --state open --limit 30 --json number,title,headRefName,labels,isDraft`.
    - Eligible PRs have label `in-review` (or branch `agent/issue-*`) and do **NOT** have `agent-reviewing` or `agent-reviewed`.
    - If 0 eligible PRs -> reply `"No PRs awaiting automated review."` and **exit immediately**.
 2. **Process up to `max_items_per_run` eligible PRs:**

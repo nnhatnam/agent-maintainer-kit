@@ -54,13 +54,13 @@ rules_files:
   - CLAUDE.md
 verify_commands:
   - npm run check
-max_items_per_run: 2
+max_items_per_run: 10
 max_fix_retries: 2
 `;
     const parsed = parseSimpleConfigYaml(raw);
     assert.equal(parsed.repo, "nnhatnam/demo-app");
     assert.deepEqual(parsed.rules_files, ["GEMINI.md", "CLAUDE.md"]);
-    assert.equal(parsed.max_items_per_run, 2);
+    assert.equal(parsed.max_items_per_run, 10);
     assert.deepEqual(validateConfig(parsed), []);
 
     const bad = parseSimpleConfigYaml("repo: owner/repo-name\ndefault_branch: main\n");
@@ -85,6 +85,7 @@ describe("stack auto-detection", () => {
       assert.deepEqual(nodeCfg.verify_commands, ["npm run check", "npm run build:standalone && npm run test:standalone"]);
       assert.ok(nodeCfg.rules_files.includes("GEMINI.md"));
       assert.ok(nodeCfg.ignore_paths.includes("dist-standalone/"));
+      assert.equal(nodeCfg.max_items_per_run, 10);
 
       fs.writeFileSync(path.join(goDir, "go.mod"), "module example.com/svc\n");
       const goCfg = detectProjectDefaults(goDir, { repo: "nnhatnam/go-svc" });
@@ -142,6 +143,7 @@ describe("sync-kit CLI end-to-end", () => {
       assert.ok(syncedPlaybook.includes("DEFER / PARK FOR LATER (`backlog`"));
       const syncedCfg = fs.readFileSync(path.join(dir, "agent-maintainer.config.yml"), "utf8");
       assert.ok(syncedCfg.includes("defer_criteria:"));
+      assert.ok(syncedCfg.includes("max_items_per_run: 10"));
       assert.ok(WORKFLOW_LABELS.some((l) => l.name === "backlog"));
 
       // 3. --check passes cleanly
